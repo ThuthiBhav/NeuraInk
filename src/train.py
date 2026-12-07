@@ -1,42 +1,59 @@
 import numpy as np
-from data import one_hot, load_emnist, CLASSES
-from network import NeuralNetwork
+from data import one_hot
 
 
 def accuracy(net, X, y):
     return np.mean(net.predict(X) == y)
 
 
-def train(net, X_train, y_train, X_val, y_val,
-          epochs=20, lr=0.1, batch_size=64, num_classes=10, seed=0):
+def train(net, X_train, y_train, X_val, y_val, optimizer,
+          epochs=10, batch_size=64, num_classes=47,
+          l2=0.0, patience=None, seed=0):
+    """
+    l2:       penalty that keeps weights small (fights overfitting). 0 = off.
+    patience: stop if validation accuracy hasn't improved for this many epochs. None = off.
+    """
     rng = np.random.default_rng(seed)
     Y_train = one_hot(y_train, num_classes)
     Y_val = one_hot(y_val, num_classes)
-    history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
+    history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": [], "best_epoch": None}
     n = len(X_train)
+    best_acc, best_weights, bad_epochs = -1.0, None, 0
 
     for epoch in range(1, epochs + 1):
-        order = rng.permutation(n)                 # shuffle the pictures every epoch
+        order = rng.permutation(n)
         for start in range(0, n, batch_size):
-            idx = order[start:start + batch_size]  # take 64 pictures
-            Xb, Yb = X_train[idx], Y_train[idx]
+            idx = order[start:start + batch_size]
+            net.forward(X_train[idx])
+            dW, db = net.backward(Y_train[idx])
+            if l2 > 0:
+                dW = [g + l2 * w for g, w in zip(dW, net.W)]   # L2: pull weights toward 0
+            optimizer.step(net.W + net.b, dW + db)
 
-            net.forward(Xb)                        # 1. make guesses
-            dW, db = net.backward(Yb)              # 2. find the blame
-
-            for i in range(len(net.W)):            # 3. gradient descent step
-                net.W[i] -= lr * dW[i]
-                net.b[i] -= lr * db[i]
-
-        # end of epoch: measure progress
         tr_loss = net.loss(net.forward(X_train), Y_train)
         va_loss = net.loss(net.forward(X_val), Y_val)
         tr_acc = accuracy(net, X_train, y_train)
         va_acc = accuracy(net, X_val, y_val)
-        for k, v in zip(history, (tr_loss, va_loss, tr_acc, va_acc)):
-            history[k].append(v)
+        for k, v in zip(["train_loss", "val_loss", "train_acc", "val_acc"],
+                        (tr_loss, va_loss, tr_acc, va_acc)):
+            history[k].append(float(v))
         print(f"epoch {epoch:2d} | train loss {tr_loss:.4f} acc {tr_acc:.4f} "
               f"| val loss {va_loss:.4f} acc {va_acc:.4f}")
+
+        if patience is not None:                       # early stopping
+            if va_acc > best_acc:
+                best_acc, bad_epochs = va_acc, 0
+                best_weights = ([w.copy() for w in net.W], [b.copy() for b in net.b])
+                history["best_epoch"] = epoch
+            else:
+                bad_epochs += 1
+                if bad_epochs >= patience:
+                    print(f"Early stopping: no improvement for {patience} epochs.")
+                    break
+
+    if patience is not None and best_weights is not None:
+        net.W, net.b = best_weights                    # go back to the best moment
+        print(f"Restored best weights from epoch {history['best_epoch']}")
     return history
 
 
@@ -46,15 +63,3 @@ def save_model(net, path="models/model.npz"):
         arrays[f"W{i}"] = w
         arrays[f"b{i}"] = b
     np.savez(path, **arrays)
-
-
-if __name__ == "__main__":
-    X_train, y_train, X_val, y_val, X_test, y_test = load_emnist()
-    net = NeuralNetwork((784, 256, 128, 47))       # bigger brain, 47 outputs
-    train(net, X_train, y_train, X_val, y_val,
-          epochs=20, lr=0.05, num_classes=47)
-    print("TEST accuracy (final exam):", accuracy(net, X_test, y_test))
-    save_model(net)
-    with open("models/classes.txt", "w") as f:     # the drawing pad will need this
-        f.write(CLASSES)
-    print("Saved models/model.npz")
