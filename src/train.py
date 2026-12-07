@@ -1,5 +1,5 @@
 import numpy as np
-from data import load_mnist, one_hot
+from data import one_hot, load_emnist, CLASSES
 from network import NeuralNetwork
 
 
@@ -49,9 +49,12 @@ def save_model(net, path="models/model.npz"):
 
 
 if __name__ == "__main__":
-    X_train, y_train, X_val, y_val, X_test, y_test = load_mnist()
-    net = NeuralNetwork((784, 128, 64, 10))
-    train(net, X_train, y_train, X_val, y_val, epochs=20, lr=0.1)
+    X_train, y_train, X_val, y_val, X_test, y_test = load_emnist()
+    net = NeuralNetwork((784, 256, 128, 47))       # bigger brain, 47 outputs
+    train(net, X_train, y_train, X_val, y_val,
+          epochs=20, lr=0.05, num_classes=47)
     print("TEST accuracy (final exam):", accuracy(net, X_test, y_test))
     save_model(net)
+    with open("models/classes.txt", "w") as f:     # the drawing pad will need this
+        f.write(CLASSES)
     print("Saved models/model.npz")
