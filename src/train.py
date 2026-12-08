@@ -6,12 +6,23 @@ def accuracy(net, X, y):
     return np.mean(net.predict(X) == y)
 
 
+def random_shift(X, rng, max_shift=2):
+    """Shift every picture in the batch by the same random amount (no wrap-around)."""
+    dy, dx = rng.integers(-max_shift, max_shift + 1, size=2)
+    img = X.reshape(-1, 28, 28)
+    out = np.zeros_like(img)
+    out[:, max(dy, 0):28 + min(dy, 0), max(dx, 0):28 + min(dx, 0)] = \
+        img[:, max(-dy, 0):28 + min(-dy, 0), max(-dx, 0):28 + min(-dx, 0)]
+    return out.reshape(-1, 784)
+
+
 def train(net, X_train, y_train, X_val, y_val, optimizer,
           epochs=10, batch_size=64, num_classes=47,
-          l2=0.0, patience=None, seed=0):
+          l2=0.0, patience=None, augment=False, seed=0):
     """
     l2:       penalty that keeps weights small (fights overfitting). 0 = off.
     patience: stop if validation accuracy hasn't improved for this many epochs. None = off.
+    augment:  whether to apply data augmentation (random shifts).
     """
     rng = np.random.default_rng(seed)
     Y_train = one_hot(y_train, num_classes)
@@ -24,11 +35,14 @@ def train(net, X_train, y_train, X_val, y_val, optimizer,
         order = rng.permutation(n)
         for start in range(0, n, batch_size):
             idx = order[start:start + batch_size]
-            net.forward(X_train[idx])
-            dW, db = net.backward(Y_train[idx])
+            Xb = X_train[idx]
+            if augment:
+                Xb = random_shift(Xb, rng)             # shifted copies teach it to ignore exact position
+            net.forward(Xb)                            # 1. make guesses
+            dW, db = net.backward(Y_train[idx])        # 2. find the blame
             if l2 > 0:
                 dW = [g + l2 * w for g, w in zip(dW, net.W)]   # L2: pull weights toward 0
-            optimizer.step(net.W + net.b, dW + db)
+            optimizer.step(net.W + net.b, dW + db)     # 3. update the weights
 
         tr_loss = net.loss(net.forward(X_train), Y_train)
         va_loss = net.loss(net.forward(X_val), Y_val)

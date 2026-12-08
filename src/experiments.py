@@ -13,6 +13,8 @@ EXPERIMENTS = {
     "adam":     dict(opt=lambda: Adam(lr=0.001),      epochs=10),
     # adam + L2 + early stopping: the overfitting fix
     "adam_l2":  dict(opt=lambda: Adam(lr=0.001),      epochs=15, l2=1e-4, patience=3),
+    # adam + L2 + early stopping + random shifts
+    "adam_aug": dict(opt=lambda: Adam(lr=0.001),      epochs=20, l2=1e-4, patience=5, augment=True),
 }
 
 if __name__ == "__main__":
@@ -26,7 +28,8 @@ if __name__ == "__main__":
         net = NeuralNetwork((784, 256, 128, 47))        # same start for every run
         hist = train(net, X_train, y_train, X_val, y_val,
                      optimizer=cfg["opt"](), epochs=cfg["epochs"],
-                     l2=cfg.get("l2", 0.0), patience=cfg.get("patience"))
+                     l2=cfg.get("l2", 0.0), patience=cfg.get("patience"),
+                     augment=cfg.get("augment", False))
         test_acc = float(accuracy(net, X_test, y_test))
         hist["test_acc"] = test_acc
         print(f"{name}: TEST accuracy {test_acc:.4f}")
