@@ -1,6 +1,7 @@
-numpy
-matplotlib
-pytest
+numpy==1.26.4
+pandas
+pillow
 streamlit==1.35.0
 streamlit-drawable-canvas==0.9.3
 pyarrow==16.1.0
+protobuf<5
