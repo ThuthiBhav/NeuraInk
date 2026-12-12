@@ -23,17 +23,21 @@ A neural network built with **NumPy only** (no PyTorch, TensorFlow or scikit-lea
 | Dataset | Classes | Test accuracy |
 |---|---|---|
 | MNIST (digits) | 10 | **97.9%** |
-| EMNIST Balanced (digits + letters) | 47 | **XX.X%** (final model) |
+| EMNIST Balanced (digits + letters) | 47 | **85.4%** (final model) |
 
 Architecture: `784 -> 256 -> 128 -> 47`, ReLU hidden layers, softmax output, He initialization.
 
+EMNIST has many look-alike characters (O/0, I/1/l, S/5, 6/G), so its accuracy is lower than MNIST's.
+
 ### Optimizer comparison (EMNIST, 10 epochs)
 
-| Optimizer | Test accuracy | Notes |
-|---|---|---|
-| SGD (lr 0.05) | XX.X% | Slowest to converge |
-| Momentum (lr 0.01) | XX.X% | Smoother than SGD |
-| Adam (lr 0.001) | XX.X% | Fastest early progress |
+| Optimizer | Train acc | Val acc | Test acc |
+|---|---|---|---|
+| SGD (lr 0.05) | 86.6% | 82.8% | 82.5% |
+| Momentum (lr 0.01) | 89.2% | 83.9% | **84.2%** |
+| Adam (lr 0.001) | 90.4% | 83.6% | 83.8% |
+
+After 10 epochs, Momentum and Adam both beat plain SGD by 1.3 to 1.7 points of test accuracy. Adam fit the training data the most (90.4%) but did not beat Momentum on test accuracy, so its larger train/validation gap shows it was already overfitting more.
 
 ![Optimizer comparison](results/optimizers.png)
 
@@ -41,11 +45,13 @@ Architecture: `784 -> 256 -> 128 -> 47`, ReLU hidden layers, softmax output, He 
 
 Plain Adam showed a gap between training and validation accuracy. I reduced it with L2 regularization, early stopping and random-shift data augmentation.
 
-| Run | Train acc | Val acc | Test acc |
-|---|---|---|---|
-| Adam only | XX.X% | XX.X% | XX.X% |
-| Adam + L2 + early stopping | XX.X% | XX.X% | XX.X% |
-| Adam + L2 + early stopping + shift augmentation (**final**) | XX.X% | XX.X% | XX.X% |
+| Run | Epochs run | Train acc | Val acc | Train-val gap | Test acc |
+|---|---|---|---|---|---|
+| Adam only | 10 | 90.4% | 83.6% | 6.8 pts | 83.8% |
+| Adam + L2 + early stopping | 13 (best: epoch 10) | 89.3% | 84.0% | 5.3 pts | 84.0% |
+| Adam + L2 + early stopping + shift augmentation (**final**) | 20 (best: epoch 19) | 86.9% | 85.7% | **1.2 pts** | **85.4%** |
+
+L2 and early stopping narrowed the gap a little. Shift augmentation closed most of it and gave the best test accuracy (+1.6 points over plain Adam), at the cost of lower training accuracy, since augmented data is harder to fit.
 
 ![Overfitting before and after](results/overfitting.png)
 
@@ -62,8 +68,8 @@ For softmax with cross-entropy, the output-layer gradient simplifies to `(predic
 3. **Pixel influence:** a heatmap of the gradient of the predicted class score with respect to the input pixels. Red pixels support the answer, blue pixels argue against it.
 
 ![Layer activations : Hidden layer 1](docs/explain1.png)
-![Layer activations : Hidden layer 2](docs/explain2.png)
-![Layer activations : Output layer](docs/explain3.png)
+![Layer activations : Hidden layer 2](docs/explain3.png)
+![Layer activations : Output layer](docs/explain2.png)
 ![What neurons look for](docs/explain4.png)
 ![Pixel influence](docs/explain5.png)
 
@@ -97,7 +103,8 @@ NeuraInk/
 │   ├── preprocess.py       # canvas drawing -> 28x28 input
 │   ├── predict.py          # model loading, top-k predictions
 │   ├── explain.py          # activations, weight images, heatmap
-│   └── plot.py             # result graphs
+│   ├── plot.py             # result graphs
+│   └── summary.py          # results table from saved metrics
 ├── tests/                  # pytest tests
 ├── models/                 # saved weights (.npz)
 ├── results/                # metrics (.json) and plots (.png)
@@ -132,6 +139,7 @@ pytest
 ```bash
 python src/experiments.py adam_aug
 python src/plot.py
+python src/summary.py
 ```
 
 **View MLflow runs:**
